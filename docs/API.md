@@ -30,6 +30,12 @@
   "public_host":"db.example.com",
   "public_port":5432,
   "sslmode":"prefer",
+  "pg_sslrootcert":"/var/lib/oak/tls/ca.crt",
+  "pg_sslcert":"",
+  "pg_sslkey":"",
+  "public_sslrootcert":"/etc/oak/tls/ca.crt",
+  "public_sslcert":"",
+  "public_sslkey":"",
   "initial_database":"oak_projects",
   "admin_username":"admin",
   "admin_password":"管理密码"
@@ -37,6 +43,8 @@
 ```
 
 创建控制库、初始项目库、Quercus 版本 1 结构和首个管理员，并返回管理员会话。仅可成功执行一次。
+
+`pg_sslrootcert`、`pg_sslcert`、`pg_sslkey` 是控制面容器内的 TLS 文件路径；`public_sslrootcert`、`public_sslcert`、`public_sslkey` 是 Oak 客户端机器上的路径，会写入连接串。两组客户端证书和私钥均必须成对配置，仅 CA 校验时留空。
 
 ### `GET /v1/health`
 

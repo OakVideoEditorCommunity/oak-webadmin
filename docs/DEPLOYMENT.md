@@ -38,7 +38,38 @@ Compose 使用：
 
 备份时必须同时包含两个卷。恢复后保持 `master.key` 不变，否则已保存的数据库专用密码无法解密。
 
-## 3. HTTPS 反向代理
+## 4. PostgreSQL TLS 与证书挂载
+
+仓库提供 `compose.tls.yaml`，将宿主机证书目录只读挂载到控制面容器。准备证书：
+
+```bash
+mkdir -p tls
+cp /path/to/ca.crt tls/ca.crt
+# 双向 TLS 时才需要客户端证书和私钥：
+cp /path/to/client.crt tls/client.crt
+cp /path/to/client.key tls/client.key
+sudo chown -R 10001:10001 tls
+chmod 700 tls
+chmod 600 tls/*
+```
+
+启动时叠加 TLS 配置：
+
+```bash
+export OAK_TLS_DIR="$PWD/tls"
+docker compose -f compose.yaml -f compose.tls.yaml up -d
+```
+
+默认使用 `verify-full` 和容器内的 `/var/lib/oak/tls/ca.crt`。可通过 `OAK_SSLMODE`、`OAK_PG_SSLROOTCERT` 修改。双向 TLS 还需设置：
+
+```bash
+export OAK_PG_SSLCERT=/var/lib/oak/tls/client.crt
+export OAK_PG_SSLKEY=/var/lib/oak/tls/client.key
+```
+
+仅 CA 校验时，客户端证书和私钥保持为空。证书和私钥必须成对配置；私钥必须能被容器内 UID `10001` 读取，且不能向其他用户开放写权限。
+
+初始化向导也提供相同配置。`Oak 客户端 TLS 文件` 是**客户端机器上的路径**，与控制面容器路径不同。它们会作为 `sslrootcert`、`sslcert`、`sslkey` 参数写入连接串，供 Oak 原生 PostgreSQL 连接使用。对应环境变量为 `OAK_PUBLIC_SSLROOTCERT`、`OAK_PUBLIC_SSLCERT`、`OAK_PUBLIC_SSLKEY`。
 
 生产环境建议使用 HTTPS，并设置：
 
@@ -67,7 +98,7 @@ server {
 
 `OAK_PUBLIC_HOST` 是 PostgreSQL 地址，不一定与控制面域名相同。PostgreSQL 的 TLS 由 `OAK_SSLMODE` 控制，需要证书校验时使用 `verify-full` 并正确配置客户端 CA。
 
-## 4. OIDC 统一身份认证
+## 5. OIDC 统一身份认证
 
 支持标准 OpenID Connect Discovery、授权码流程和 PKCE S256。控制面验证签名、issuer、audience、有效期和 nonce，state 只能消费一次。
 
@@ -82,7 +113,7 @@ server {
 
 在 OIDC 服务端登记完全一致的回调 URL。用户名必须匹配 `^[a-z][a-z0-9_]{2,31}$`。自动创建的账号不是管理员、不属于任何用户组，需管理员后续授权。已有管理员也可通过 OIDC 登录，其管理员身份由控制面记录决定，OIDC 声明不会提升权限。
 
-## 5. 请求头代认证
+## 6. 请求头代认证
 
 仅当明确启用并配置受信代理时有效：
 
@@ -104,7 +135,7 @@ location / {
 
 控制面不应绕过代理直接暴露给不可信客户端。受信代理向 `/api/v2/connect` 发送身份头时可省略管理密码；请求中的 `username` 若存在，必须与身份头一致。
 
-## 6. 迁移和升级
+## 7. 迁移和升级
 
 1. 备份 PostgreSQL 和 `oak-data`。
 2. 拉取新镜像并启动。
@@ -114,7 +145,7 @@ location / {
 
 项目库迁移版本按顺序执行并记录到 `oak_schema_migrations`。Oak/Quercus 永远不会自动修复 PostgreSQL；结构缺失或 incompatible 时会提示联系管理员并退出连接。升级前不要手工修改版本号。
 
-## 7. GHCR 发布
+## 8. GHCR 发布
 
 GitHub Actions 在 `main` 和 `v*` 标签上运行测试并构建多架构镜像。镜像命名空间固定为：
 

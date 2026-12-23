@@ -21,6 +21,12 @@ type Config struct {
 	PublicHost          string   `json:"public_host"`
 	PublicPort          int      `json:"public_port"`
 	SSLMode             string   `json:"sslmode"`
+	PGSSLRootCert       string   `json:"pg_sslrootcert"`
+	PGSSLCert           string   `json:"pg_sslcert"`
+	PGSSLKey            string   `json:"pg_sslkey"`
+	PublicSSLRootCert   string   `json:"public_sslrootcert"`
+	PublicSSLCert       string   `json:"public_sslcert"`
+	PublicSSLKey        string   `json:"public_sslkey"`
 	ListenHost          string   `json:"listen_host"`
 	ListenPort          int      `json:"listen_port"`
 	SecureCookies       bool     `json:"secure_cookies"`
@@ -71,6 +77,9 @@ func applyEnv(cfg *Config) {
 		"OAK_PG_ADMIN_PASSWORD": &cfg.PGAdminPass, "OAK_AUTH_DATABASE": &cfg.AuthDatabase,
 		"OAK_CONTROL_DATABASE": &cfg.ControlDatabase,
 		"OAK_PUBLIC_HOST":      &cfg.PublicHost, "OAK_SSLMODE": &cfg.SSLMode,
+		"OAK_PG_SSLROOTCERT": &cfg.PGSSLRootCert, "OAK_PG_SSLCERT": &cfg.PGSSLCert,
+		"OAK_PG_SSLKEY": &cfg.PGSSLKey, "OAK_PUBLIC_SSLROOTCERT": &cfg.PublicSSLRootCert,
+		"OAK_PUBLIC_SSLCERT": &cfg.PublicSSLCert, "OAK_PUBLIC_SSLKEY": &cfg.PublicSSLKey,
 		"OAK_LISTEN_HOST": &cfg.ListenHost, "OAK_OIDC_ISSUER": &cfg.OIDCIssuer,
 		"OAK_OIDC_CLIENT_ID": &cfg.OIDCClientID, "OAK_OIDC_CLIENT_SECRET": &cfg.OIDCClientSecret,
 		"OAK_OIDC_REDIRECT_URL": &cfg.OIDCRedirectURL, "OAK_OIDC_USERNAME_CLAIM": &cfg.OIDCUsernameClaim,
@@ -142,6 +151,9 @@ func (c Config) Validate() error {
 	case "disable", "prefer", "require", "verify-ca", "verify-full":
 	default:
 		return errors.New("sslmode 无效")
+	}
+	if (c.PGSSLCert == "") != (c.PGSSLKey == "") || (c.PublicSSLCert == "") != (c.PublicSSLKey == "") {
+		return errors.New("TLS 客户端证书和私钥必须同时配置")
 	}
 	if (c.OIDCIssuer != "") != (c.OIDCClientID != "") {
 		return errors.New("OIDC issuer 和 client ID 必须同时配置")

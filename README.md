@@ -97,6 +97,10 @@ Content-Type: application/json
 | `OAK_AUTH_DATABASE` | `postgres` | 管理连接使用的维护库 |
 | `OAK_PUBLIC_HOST` / `OAK_PUBLIC_PORT` | 同 PG 地址 | 下发给 Oak 的直连地址 |
 | `OAK_SSLMODE` | `prefer` | `disable`、`prefer`、`require`、`verify-ca`、`verify-full` |
+| `OAK_PG_SSLROOTCERT` | 空 | 控制面 CA 根证书路径 |
+| `OAK_PG_SSLCERT` / `OAK_PG_SSLKEY` | 空 | 控制面客户端证书和私钥，必须成对配置 |
+| `OAK_PUBLIC_SSLROOTCERT` | 空 | 下发给 Oak 的客户端 CA 路径 |
+| `OAK_PUBLIC_SSLCERT` / `OAK_PUBLIC_SSLKEY` | 空 | 下发给 Oak 的客户端证书和私钥，必须成对配置 |
 | `OAK_LISTEN_HOST` / `OAK_LISTEN_PORT` | `127.0.0.1` / `8632` | HTTP 监听 |
 | `OAK_SECURE_COOKIES` | `false` | HTTPS 部署必须为 `true` |
 

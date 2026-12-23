@@ -46,6 +46,7 @@ func (a *Admin) connectionConfig(database string) (*pgx.ConnConfig, error) {
 	query.Set("sslmode", a.cfg.SSLMode)
 	query.Set("connect_timeout", "8")
 	query.Set("application_name", "oak-webadmin")
+	setTLSParameters(query, a.cfg.PGSSLRootCert, a.cfg.PGSSLCert, a.cfg.PGSSLKey)
 	target.RawQuery = query.Encode()
 	cfg, err := pgx.ParseConfig(target.String())
 	if err != nil {
@@ -373,11 +374,24 @@ func (a *Admin) SyncAccess(ctx context.Context, access map[string]map[string]boo
 	return nil
 }
 
+func setTLSParameters(query url.Values, rootCert, cert, key string) {
+	if rootCert != "" {
+		query.Set("sslrootcert", rootCert)
+	}
+	if cert != "" {
+		query.Set("sslcert", cert)
+	}
+	if key != "" {
+		query.Set("sslkey", key)
+	}
+}
+
 func (a *Admin) ConnectionString(username, database string) string {
 	host := net.JoinHostPort(a.cfg.AdvertisedHost(), strconv.Itoa(a.cfg.AdvertisedPort()))
 	target := url.URL{Scheme: "postgresql", User: url.User(username), Host: host, Path: "/" + database}
 	query := target.Query()
 	query.Set("sslmode", a.cfg.SSLMode)
+	setTLSParameters(query, a.cfg.PublicSSLRootCert, a.cfg.PublicSSLCert, a.cfg.PublicSSLKey)
 	target.RawQuery = query.Encode()
 	return target.String()
 }

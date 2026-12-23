@@ -1,0 +1,12 @@
+services:
+  web:
+    environment:
+      OAK_SSLMODE: ${OAK_SSLMODE:-verify-full}
+      OAK_PG_SSLROOTCERT: ${OAK_PG_SSLROOTCERT:-/var/lib/oak/tls/ca.crt}
+      OAK_PG_SSLCERT: ${OAK_PG_SSLCERT:-}
+      OAK_PG_SSLKEY: ${OAK_PG_SSLKEY:-}
+      OAK_PUBLIC_SSLROOTCERT: ${OAK_PUBLIC_SSLROOTCERT:-}
+      OAK_PUBLIC_SSLCERT: ${OAK_PUBLIC_SSLCERT:-}
+      OAK_PUBLIC_SSLKEY: ${OAK_PUBLIC_SSLKEY:-}
+    volumes:
+      - ${OAK_TLS_DIR:-./tls}:/var/lib/oak/tls:ro

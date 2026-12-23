@@ -24,18 +24,24 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		SetupToken      string `json:"setup_token"`
-		PGHost          string `json:"pg_host"`
-		PGPort          int    `json:"pg_port"`
-		PGAdminUser     string `json:"pg_admin_user"`
-		PGAdminPassword string `json:"pg_admin_password"`
-		AuthDatabase    string `json:"auth_database"`
-		PublicHost      string `json:"public_host"`
-		PublicPort      int    `json:"public_port"`
-		SSLMode         string `json:"sslmode"`
-		InitialDatabase string `json:"initial_database"`
-		AdminUsername   string `json:"admin_username"`
-		AdminPassword   string `json:"admin_password"`
+		SetupToken        string `json:"setup_token"`
+		PGHost            string `json:"pg_host"`
+		PGPort            int    `json:"pg_port"`
+		PGAdminUser       string `json:"pg_admin_user"`
+		PGAdminPassword   string `json:"pg_admin_password"`
+		AuthDatabase      string `json:"auth_database"`
+		PublicHost        string `json:"public_host"`
+		PublicPort        int    `json:"public_port"`
+		SSLMode           string `json:"sslmode"`
+		PGSSLRootCert     string `json:"pg_sslrootcert"`
+		PGSSLCert         string `json:"pg_sslcert"`
+		PGSSLKey          string `json:"pg_sslkey"`
+		PublicSSLRootCert string `json:"public_sslrootcert"`
+		PublicSSLCert     string `json:"public_sslcert"`
+		PublicSSLKey      string `json:"public_sslkey"`
+		InitialDatabase   string `json:"initial_database"`
+		AdminUsername     string `json:"admin_username"`
+		AdminPassword     string `json:"admin_password"`
 	}
 	if !decodeJSON(w, r, &request) {
 		return
@@ -86,6 +92,12 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	cfg.PublicHost = strings.TrimSpace(request.PublicHost)
 	cfg.PublicPort = request.PublicPort
 	cfg.SSLMode = request.SSLMode
+	cfg.PGSSLRootCert = request.PGSSLRootCert
+	cfg.PGSSLCert = request.PGSSLCert
+	cfg.PGSSLKey = request.PGSSLKey
+	cfg.PublicSSLRootCert = request.PublicSSLRootCert
+	cfg.PublicSSLCert = request.PublicSSLCert
+	cfg.PublicSSLKey = request.PublicSSLKey
 	cfg.Configured = true
 	if err := cfg.Validate(); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())

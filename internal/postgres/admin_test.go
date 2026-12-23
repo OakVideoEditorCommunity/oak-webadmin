@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -15,6 +16,26 @@ func TestConnectionStringContainsNoPassword(t *testing.T) {
 	}
 	if strings.Contains(connection, "password") {
 		t.Fatal("connection string contains a password")
+	}
+}
+
+func TestConnectionStringIncludesTLSCertificatePaths(t *testing.T) {
+	admin := New(config.Config{
+		PublicHost: "db.example.com", PublicPort: 5432, SSLMode: "verify-full",
+		PublicSSLRootCert: "/var/lib/oak/tls/ca.crt", PublicSSLCert: "/var/lib/oak/tls/client.crt", PublicSSLKey: "/var/lib/oak/tls/client.key",
+	})
+	parsed, err := url.Parse(admin.ConnectionString("alice", "oak_projects"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := parsed.Query()
+	for key, expected := range map[string]string{
+		"sslmode": "verify-full", "sslrootcert": "/var/lib/oak/tls/ca.crt",
+		"sslcert": "/var/lib/oak/tls/client.crt", "sslkey": "/var/lib/oak/tls/client.key",
+	} {
+		if query.Get(key) != expected {
+			t.Errorf("%s = %q, want %q", key, query.Get(key), expected)
+		}
 	}
 }
 
