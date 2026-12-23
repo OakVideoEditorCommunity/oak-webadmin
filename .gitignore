@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/
+.tmp/
+oak-webadmin
+*.log
+.env
+.DS_Store

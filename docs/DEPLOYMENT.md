@@ -1,0 +1,125 @@
+# 部署指南
+
+## 1. 架构与端口
+
+控制面使用一个 PostgreSQL 集群中的两种数据库：
+
+- `oak_control`：用户、密码哈希、加密后的数据库凭据、用户组、授权、会话和 OIDC 状态。启动时自动创建或升级控制表；普通项目角色没有连接权限。
+- 项目库：Quercus 五张业务表和 `oak_schema_migrations` 版本表。只有初始化向导或管理员显式迁移会修改项目库结构。
+
+Oak 客户端需要同时访问：
+
+- 控制面 HTTP(S)，默认 `8632`，用于登录和获取项目库列表。
+- PostgreSQL，默认 `5432`，用于实际项目读写。
+
+## 2. Compose 快速部署
+
+准备 Linux 主机、Docker Engine 和 Compose 插件。将项目中的 `compose.yaml` 放到部署目录，设置：
+
+```bash
+export POSTGRES_PASSWORD="$(openssl rand -base64 36)"
+export OAK_PUBLIC_HOST='db.example.com'       # Oak 客户端访问 PostgreSQL 的 DNS
+export OAK_PUBLIC_PORT='5432'
+export OAK_HTTP_PORT='8632'
+export OAK_SECURE_COOKIES='false'             # 仅 HTTP 内网测试；HTTPS 改为 true
+docker compose pull
+docker compose up -d
+docker compose logs web
+```
+
+日志中包含一次性初始化口令。打开 `http://db.example.com:8632/setup`，填写与 Compose 一致的 PostgreSQL 管理账号 `postgres` 和 `POSTGRES_PASSWORD`。初始化后口令文件被删除。
+
+Compose 使用：
+
+- 应用镜像 `ghcr.io/oakvideoeditorcommunity/oak-webadmin:latest`
+- PostgreSQL 镜像 `postgres:17-alpine`
+- `postgres-data` 保存全部数据库
+- `oak-data` 保存配置和数据库密码加密密钥
+
+备份时必须同时包含两个卷。恢复后保持 `master.key` 不变，否则已保存的数据库专用密码无法解密。
+
+## 3. HTTPS 反向代理
+
+生产环境建议使用 HTTPS，并设置：
+
+```bash
+export OAK_SECURE_COOKIES=true
+```
+
+Nginx 示例：
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name oak-admin.example.com;
+    # ssl_certificate /etc/nginx/tls/fullchain.pem;
+    # ssl_certificate_key /etc/nginx/tls/private.key;
+
+    location / {
+        proxy_pass http://127.0.0.1:8632;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        # 防止客户端伪造代理身份；未启用请求头认证时也建议清除。
+        proxy_set_header X-Oak-User "";
+    }
+}
+```
+
+`OAK_PUBLIC_HOST` 是 PostgreSQL 地址，不一定与控制面域名相同。PostgreSQL 的 TLS 由 `OAK_SSLMODE` 控制，需要证书校验时使用 `verify-full` 并正确配置客户端 CA。
+
+## 4. OIDC 统一身份认证
+
+支持标准 OpenID Connect Discovery、授权码流程和 PKCE S256。控制面验证签名、issuer、audience、有效期和 nonce，state 只能消费一次。
+
+| 环境变量 | 说明 |
+|---|---|
+| `OAK_OIDC_ISSUER` | issuer，例如 `https://id.example.com/realms/oak` |
+| `OAK_OIDC_CLIENT_ID` | 客户端 ID |
+| `OAK_OIDC_CLIENT_SECRET` | 客户端密钥；公共客户端可留空 |
+| `OAK_OIDC_REDIRECT_URL` | 建议显式设置为 `https://oak-admin.example.com/api/v1/auth/oidc/callback` |
+| `OAK_OIDC_USERNAME_CLAIM` | 用户名声明，默认 `preferred_username` |
+| `OAK_OIDC_AUTO_PROVISION` | `true` 时自动创建普通用户，默认 `false` |
+
+在 OIDC 服务端登记完全一致的回调 URL。用户名必须匹配 `^[a-z][a-z0-9_]{2,31}$`。自动创建的账号不是管理员、不属于任何用户组，需管理员后续授权。已有管理员也可通过 OIDC 登录，其管理员身份由控制面记录决定，OIDC 声明不会提升权限。
+
+## 5. 请求头代认证
+
+仅当明确启用并配置受信代理时有效：
+
+| 环境变量 | 说明 |
+|---|---|
+| `OAK_HEADER_AUTH_ENABLED` | 设为 `true` |
+| `OAK_HEADER_AUTH_NAME` | 身份头，默认 `X-Oak-User` |
+| `OAK_TRUSTED_PROXIES` | 逗号分隔的代理 IP/CIDR，例如 `127.0.0.1,10.20.0.0/16` |
+| `OAK_HEADER_AUTO_PROVISION` | 自动创建普通用户，默认 `false` |
+
+来源地址由直接 TCP 对端确定，`X-Forwarded-For` 不参与信任判断。代理必须覆盖或清除外部传入的身份头：
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8632;
+    proxy_set_header X-Oak-User $remote_user;
+}
+```
+
+控制面不应绕过代理直接暴露给不可信客户端。受信代理向 `/api/v2/connect` 发送身份头时可省略管理密码；请求中的 `username` 若存在，必须与身份头一致。
+
+## 6. 迁移和升级
+
+1. 备份 PostgreSQL 和 `oak-data`。
+2. 拉取新镜像并启动。
+3. 控制库结构由服务自动执行向前迁移。
+4. 管理员进入“数据库”，检查 `schema_version`，逐个点击“执行迁移”。
+5. 再升级 Oak 客户端。
+
+项目库迁移版本按顺序执行并记录到 `oak_schema_migrations`。Oak/Quercus 永远不会自动修复 PostgreSQL；结构缺失或 incompatible 时会提示联系管理员并退出连接。升级前不要手工修改版本号。
+
+## 7. GHCR 发布
+
+GitHub Actions 在 `main` 和 `v*` 标签上运行测试并构建多架构镜像。镜像命名空间固定为：
+
+```text
+ghcr.io/oakvideoeditorcommunity/oak-webadmin
+```
+
+工作流使用仓库的 `GITHUB_TOKEN`，需要仓库设置允许 Actions 写 packages。首次发布后，将 GHCR package 可见性设为 Public，并在 package 设置中关联仓库，便于公开拉取和显示源码。

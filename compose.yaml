@@ -1,0 +1,52 @@
+name: oak-webadmin
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在环境中设置 POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "${OAK_PUBLIC_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    image: ghcr.io/oakvideoeditorcommunity/oak-webadmin:latest
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      OAK_DATA_DIR: /var/lib/oak
+      OAK_PG_HOST: postgres
+      OAK_PG_PORT: 5432
+      OAK_PG_ADMIN_USER: postgres
+      OAK_PG_ADMIN_PASSWORD: ${POSTGRES_PASSWORD}
+      OAK_PUBLIC_HOST: ${OAK_PUBLIC_HOST:-localhost}
+      OAK_PUBLIC_PORT: ${OAK_PUBLIC_PORT:-5432}
+      OAK_SSLMODE: ${OAK_SSLMODE:-disable}
+      OAK_LISTEN_HOST: 0.0.0.0
+      OAK_SECURE_COOKIES: ${OAK_SECURE_COOKIES:-false}
+      OAK_OIDC_ISSUER: ${OAK_OIDC_ISSUER:-}
+      OAK_OIDC_CLIENT_ID: ${OAK_OIDC_CLIENT_ID:-}
+      OAK_OIDC_CLIENT_SECRET: ${OAK_OIDC_CLIENT_SECRET:-}
+      OAK_OIDC_REDIRECT_URL: ${OAK_OIDC_REDIRECT_URL:-}
+      OAK_OIDC_AUTO_PROVISION: ${OAK_OIDC_AUTO_PROVISION:-false}
+      OAK_HEADER_AUTH_ENABLED: ${OAK_HEADER_AUTH_ENABLED:-false}
+      OAK_HEADER_AUTO_PROVISION: ${OAK_HEADER_AUTO_PROVISION:-false}
+      OAK_TRUSTED_PROXIES: ${OAK_TRUSTED_PROXIES:-}
+    volumes:
+      - oak-data:/var/lib/oak
+    ports:
+      - "${OAK_HTTP_PORT:-8632}:8632"
+
+volumes:
+  postgres-data:
+  oak-data:

@@ -1,0 +1,9 @@
+.git
+.gitignore
+.tmp
+data
+node_modules
+internal/httpapi/dist
+*.log
+README.md
+docs
