@@ -24,7 +24,7 @@ func New(store *meta.Store, pg *postgres.Admin) *Control {
 }
 
 func GeneratePassword() (string, error) {
-	buffer := make([]byte, 30)
+	buffer := make([]byte, 16)
 	if _, err := rand.Read(buffer); err != nil {
 		return "", err
 	}

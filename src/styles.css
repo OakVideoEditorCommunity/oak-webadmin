@@ -50,6 +50,7 @@ h3 { font-size: 16px; }
 .field input:disabled { background: #f0f1ed; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .help { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 6px 0 0; }
+.error-text { color: var(--danger); }
 .button { border: 0; border-radius: 8px; padding: 10px 17px; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; background: var(--green); color: white; transition: background .15s, transform .15s; }
 .button:hover { background: var(--green-dark); }
 .button:disabled { opacity: .5; cursor: not-allowed; }

@@ -17,8 +17,11 @@ func TestGeneratePasswordIsStrongAndUnique(t *testing.T) {
 	if first == second {
 		t.Fatal("generated passwords repeat")
 	}
+	if len(first) != 22 {
+		t.Fatalf("generated password length = %d, want 22", len(first))
+	}
 	decoded, err := base64.RawURLEncoding.DecodeString(first)
-	if err != nil || len(decoded) != 30 {
+	if err != nil || len(decoded) != 16 {
 		t.Fatalf("generated password has %d bytes, %v", len(decoded), err)
 	}
 }

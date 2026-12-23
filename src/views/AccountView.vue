@@ -12,6 +12,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { api, state } from '../api'
+import { copyText } from '../clipboard'
 import Notice from '../components/Notice.vue'
 import Modal from '../components/Modal.vue'
 const databases = ref([]), credential = ref(''), copied = ref(false), busy = ref(false), regenerateOpen = ref(false)
@@ -20,7 +21,7 @@ const readyCount = computed(() => databases.value.filter(db => db.migrated).leng
 function flash(message, type='success') { notice.message = message; notice.type = type }
 async function loadDatabases() { try { databases.value = (await api('/api/v1/me/databases')).databases } catch (e) { flash(e.message, 'error') } }
 async function reveal() { try { credential.value = (await api('/api/v1/me/database-credentials')).password } catch (e) { flash(e.message, 'error') } }
-async function copy() { await navigator.clipboard.writeText(credential.value); copied.value = true; setTimeout(() => copied.value=false, 1500) }
+async function copy() { try { await copyText(credential.value); copied.value = true; setTimeout(() => copied.value=false, 1500) } catch (e) { flash(e.message, 'error') } }
 async function regenerate() { busy.value=true; try { credential.value=(await api('/api/v1/me/database-credentials/regenerate',{method:'POST'})).password; regenerateOpen.value=false; flash('数据库密码已重新生成') } catch(e) { flash(e.message,'error') } finally { busy.value=false } }
 async function changePassword() { busy.value=true; try { await api('/api/v1/me/password',{method:'PUT',body:JSON.stringify(passwords)}); passwords.old_password=passwords.new_password=''; flash('管理密码已更新') } catch(e) { flash(e.message,'error') } finally { busy.value=false } }
 onMounted(loadDatabases)
