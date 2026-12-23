@@ -2,7 +2,7 @@ node_modules/
 /dist/
 data/
 .tmp/
-oak-webadmin
+/oak-webadmin
 *.log
 .env
 .DS_Store
