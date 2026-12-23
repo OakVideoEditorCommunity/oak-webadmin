@@ -154,3 +154,162 @@ ghcr.io/oakvideoeditorcommunity/oak-webadmin
 ```
 
 工作流使用仓库的 `GITHUB_TOKEN`，需要仓库设置允许 Actions 写 packages。首次发布后，将 GHCR package 可见性设为 Public，并在 package 设置中关联仓库，便于公开拉取和显示源码。
+
+---
+
+# Deployment Guide (English)
+
+## 1. Architecture and ports
+
+The control plane uses two kinds of databases in one PostgreSQL cluster:
+
+- `oak_control`: users, password hashes, encrypted database credentials, groups, grants, sessions and OIDC state. Control tables are created or upgraded at startup; ordinary project roles cannot connect to this database.
+- Project databases: the five Quercus project tables and the `oak_schema_migrations` version table. Only the setup wizard or an administrator explicitly running a migration can change a project schema.
+
+Oak clients need access to both:
+
+- The control plane over HTTP(S), default `8632`, for authentication and database discovery.
+- PostgreSQL, default `5432`, for actual project reads and writes.
+
+## 2. Compose quick start
+
+Prepare a Linux host with Docker Engine and the Compose plugin. Copy `compose.yaml` to the deployment directory and set:
+
+```bash
+export POSTGRES_PASSWORD="$(openssl rand -base64 36)"
+export OAK_PUBLIC_HOST='db.example.com'       # PostgreSQL DNS name used by Oak clients
+export OAK_PUBLIC_PORT='5432'
+export OAK_HTTP_PORT='8632'
+export OAK_SECURE_COOKIES='false'             # HTTP LAN testing only; use true for HTTPS
+docker compose pull
+docker compose up -d
+docker compose logs web
+```
+
+The logs contain a one-time setup token. Open `http://db.example.com:8632/setup` and enter the PostgreSQL administrator `postgres` and the same `POSTGRES_PASSWORD`. The token file is removed after initialization.
+
+Compose uses:
+
+- Application image `ghcr.io/oakvideoeditorcommunity/oak-webadmin:latest`
+- PostgreSQL image `postgres:17-alpine`
+- `postgres-data` for all database files
+- `oak-data` for configuration and the database-password encryption key
+
+Backups must include both volumes. Keep `master.key` unchanged during restoration, or stored database passwords cannot be decrypted.
+
+## 4. PostgreSQL TLS and certificate mounts
+
+The repository provides `compose.tls.yaml`, which mounts a host certificate directory read-only into the control-plane container. Prepare the certificates:
+
+```bash
+mkdir -p tls
+cp /path/to/ca.crt tls/ca.crt
+# Required only for mutual TLS:
+cp /path/to/client.crt tls/client.crt
+cp /path/to/client.key tls/client.key
+sudo chown -R 10001:10001 tls
+chmod 700 tls
+chmod 600 tls/*
+```
+
+Start with both Compose files:
+
+```bash
+export OAK_TLS_DIR="$PWD/tls"
+docker compose -f compose.yaml -f compose.tls.yaml up -d
+```
+
+The default is `verify-full` with `/var/lib/oak/tls/ca.crt` inside the container. Override it with `OAK_SSLMODE` and `OAK_PG_SSLROOTCERT`. Mutual TLS also requires:
+
+```bash
+export OAK_PG_SSLCERT=/var/lib/oak/tls/client.crt
+export OAK_PG_SSLKEY=/var/lib/oak/tls/client.key
+```
+
+For CA-only verification, leave the client certificate and key empty. Certificates and keys must be configured in pairs. The key must be readable by container UID `10001` and must not be writable by other users.
+
+The setup wizard exposes the same settings. **Oak client TLS paths are paths on the client machine**, not paths inside the control-plane container. They are returned as `sslrootcert`, `sslcert` and `sslkey` query parameters for Oak's native PostgreSQL connection. The corresponding environment variables are `OAK_PUBLIC_SSLROOTCERT`, `OAK_PUBLIC_SSLCERT` and `OAK_PUBLIC_SSLKEY`.
+
+For production HTTPS, set:
+
+```bash
+export OAK_SECURE_COOKIES=true
+```
+
+Example Nginx configuration:
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name oak-admin.example.com;
+    # ssl_certificate /etc/nginx/tls/fullchain.pem;
+    # ssl_certificate_key /etc/nginx/tls/private.key;
+
+    location / {
+        proxy_pass http://127.0.0.1:8632;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        # Prevent clients from spoofing the identity header.
+        proxy_set_header X-Oak-User "";
+    }
+}
+```
+
+`OAK_PUBLIC_HOST` is the PostgreSQL address and can differ from the control-plane domain. PostgreSQL TLS is controlled by `OAK_SSLMODE`; use `verify-full` and configure the client CA correctly when certificate verification is required.
+
+## 5. OIDC single sign-on
+
+The control plane supports standard OpenID Connect Discovery, authorization code flow and PKCE S256. It validates signatures, issuer, audience, expiration and nonce. State values are single-use.
+
+| Variable | Description |
+|---|---|
+| `OAK_OIDC_ISSUER` | Issuer, for example `https://id.example.com/realms/oak` |
+| `OAK_OIDC_CLIENT_ID` | Client ID |
+| `OAK_OIDC_CLIENT_SECRET` | Client secret; may be empty for a public client |
+| `OAK_OIDC_REDIRECT_URL` | Recommended explicit value: `https://oak-admin.example.com/api/v1/auth/oidc/callback` |
+| `OAK_OIDC_USERNAME_CLAIM` | Username claim, default `preferred_username` |
+| `OAK_OIDC_AUTO_PROVISION` | Automatically create ordinary users when `true`; default `false` |
+
+Register the exact callback URL with the identity provider. Usernames must match `^[a-z][a-z0-9_]{2,31}$`. Automatically created accounts are not administrators and belong to no groups, so an administrator must grant access later. Existing administrators can also sign in with OIDC; administrator status comes only from control-plane records and is never elevated by OIDC claims.
+
+## 6. Trusted-header authentication
+
+Enable this only with an explicitly trusted proxy:
+
+| Variable | Description |
+|---|---|
+| `OAK_HEADER_AUTH_ENABLED` | Set to `true` |
+| `OAK_HEADER_AUTH_NAME` | Identity header, default `X-Oak-User` |
+| `OAK_TRUSTED_PROXIES` | Comma-separated proxy IPs/CIDRs, for example `127.0.0.1,10.20.0.0/16` |
+| `OAK_HEADER_AUTO_PROVISION` | Automatically create ordinary users; default `false` |
+
+Trust is based on the direct TCP peer address. `X-Forwarded-For` is not used for this decision. The proxy must overwrite or strip identity headers received from clients:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8632;
+    proxy_set_header X-Oak-User $remote_user;
+}
+```
+
+Do not expose the control plane directly to untrusted clients around the proxy. A trusted proxy may omit the management password when sending the identity header to `/api/v2/connect`; if `username` is present, it must match that identity.
+
+## 7. Migration and upgrades
+
+1. Back up PostgreSQL and `oak-data`.
+2. Pull and start the new image.
+3. The service automatically applies forward control-database migrations.
+4. Open Databases as an administrator, inspect `schema_version`, and run Migrate on each project database.
+5. Upgrade Oak clients.
+
+Project migrations run in version order and are recorded in `oak_schema_migrations`. Oak/Quercus never repairs PostgreSQL automatically; an uninitialized or incompatible schema produces a friendly administrator-contact error and the connection stops. Do not edit version numbers manually before upgrading.
+
+## 8. GHCR publishing
+
+GitHub Actions tests and builds multi-architecture images on `main` and `v*` tags. The image namespace is:
+
+```text
+ghcr.io/oakvideoeditorcommunity/oak-webadmin
+```
+
+The workflow uses the repository's `GITHUB_TOKEN`, so Actions must be allowed to write packages. After the first publication, set the GHCR package visibility to Public and link it to the repository for anonymous pulls and source visibility.
