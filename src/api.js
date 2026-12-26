@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { reactive } from 'vue'
 
 export const state = reactive({
@@ -18,7 +19,7 @@ export async function api(path, options = {}) {
   const response = await fetch(path, { credentials: 'same-origin', ...options, headers })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    const error = new Error(data.error || `请求失败 (${response.status})`)
+    const error = new Error(data.error || t('请求失败 ({name})', { name: response.status }))
     error.status = response.status
     throw error
   }

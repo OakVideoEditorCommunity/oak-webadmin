@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 export async function copyText(value) {
   if (window.isSecureContext && navigator.clipboard?.writeText) {
     try {
@@ -21,5 +22,5 @@ export async function copyText(value) {
   textarea.setSelectionRange(0, textarea.value.length)
   const copied = document.execCommand('copy')
   textarea.remove()
-  if (!copied) throw new Error('浏览器未允许复制，请手动选择密码复制')
+  if (!copied) throw new Error(t('浏览器未允许复制，请手动选择密码复制'))
 }

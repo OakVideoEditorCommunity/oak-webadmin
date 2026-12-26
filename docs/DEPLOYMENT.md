@@ -14,10 +14,10 @@ Oak 客户端需要同时访问：
 
 ## 2. Docker Compose 部署
 
-在 Linux AMD64 或 ARM64 主机安装 Docker Engine 和 Compose 插件。在独立目录中下载版本固定的配置。Compose 默认启动 WebAdmin 0.1.0 和 PostgreSQL 17，使用 `oak-data` 和 `postgres-data` 两个持久卷。使用已有 PostgreSQL 的裸机部署见第 3 节。
+在 Linux AMD64 或 ARM64 主机安装 Docker Engine 和 Compose 插件。在独立目录中下载版本固定的配置。Compose 默认启动 WebAdmin 0.1.1 和 PostgreSQL 17，使用 `oak-data` 和 `postgres-data` 两个持久卷。使用已有 PostgreSQL 的裸机部署见第 3 节。
 
 ```bash
-base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.0
+base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.1
 curl -fLO "$base/compose.yaml"
 curl -fLO "$base/SHA256SUMS"
 grep '  compose.yaml$' SHA256SUMS | sha256sum -c - || exit 1
@@ -40,7 +40,7 @@ docker compose logs web
 准备 PostgreSQL 15 或更新版本，以及能创建数据库和角色的管理账号。下载对应架构的单文件程序，内含 Vue 页面。运行时只需数据库和该文件，无需安装 Go、Node.js 或单独部署静态目录。以下步骤适用于首次安装。
 
 ```bash
-base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.0
+base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.1
 case "$(uname -m)" in
   x86_64) arch=amd64 ;;
   aarch64|arm64) arch=arm64 ;;
@@ -216,10 +216,10 @@ Oak clients need access to both:
 
 ## 2. Docker Compose deployment
 
-Install Docker Engine and the Compose plugin on Linux AMD64 or ARM64. In a dedicated directory, fetch the pinned configuration. It runs WebAdmin 0.1.0 and PostgreSQL 17 with persistent volumes named `oak-data` and `postgres-data`. For an existing PostgreSQL server, see section 3.
+Install Docker Engine and the Compose plugin on Linux AMD64 or ARM64. In a dedicated directory, fetch the pinned configuration. It runs WebAdmin 0.1.1 and PostgreSQL 17 with persistent volumes named `oak-data` and `postgres-data`. For an existing PostgreSQL server, see section 3.
 
 ```bash
-base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.0
+base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.1
 curl -fLO "$base/compose.yaml"
 curl -fLO "$base/SHA256SUMS"
 grep '  compose.yaml$' SHA256SUMS | sha256sum -c - || exit 1
@@ -242,7 +242,7 @@ On a trusted LAN, open `http://<server>:8632/setup` with the one-time token from
 Prepare PostgreSQL 15 or later and an administrator who can create databases and roles. The standalone binary includes the Vue UI. Running it requires no Go, Node.js or separate static file server. For a fresh install, use the following commands.
 
 ```bash
-base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.0
+base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.1
 case "$(uname -m)" in
   x86_64) arch=amd64 ;;
   aarch64|arm64) arch=arm64 ;;

@@ -4,6 +4,7 @@ Oak/Quercus 的 PostgreSQL 控制面。Go 后端内嵌 Vue 3 SPA，集中管理�
 
 ## 功能
 
+- 界面支持简体中文、英语、日语、德语、法语、西班牙语、葡萄牙语和俄语。首次访问时跟随浏览器语言，未匹配时使用英语。通过 `Language` 切换后，当前浏览器会记住选择。
 - 初始化向导：配置 PostgreSQL、创建 `oak_control` 管理库和首个项目库、创建管理员。
 - 用户管理：创建、查询、编辑、禁用、删除、重置管理密码、分配用户组、授予管理员权限；最后一个启用中的管理员不能删除、禁用或降级。
 - 双密码：管理密码使用 Argon2id 哈希；数据库密码为 128 位随机值，使用本机 `master.key` 经 AES-256-GCM 加密保存。用户可查看或重新生成自己的数据库密码。
@@ -39,7 +40,7 @@ go run ./cmd/oak-webadmin --data ./data --host 127.0.0.1 --port 8632
 
 ## 生产构建
 
-[下载 v0.1.0 单文件程序](https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/tag/v0.1.0) 或参阅[裸机与 Docker 部署指南](docs/DEPLOYMENT.md)。从源码构建请运行以下命令。
+[下载 v0.1.1 单文件程序](https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/tag/v0.1.1) 或参阅[裸机与 Docker 部署指南](docs/DEPLOYMENT.md)。从源码构建请运行以下命令。
 
 ```bash
 pnpm install --frozen-lockfile
@@ -54,7 +55,7 @@ CGO_ENABLED=0 go build -trimpath -o oak-webadmin ./cmd/oak-webadmin
 
 ## Docker Compose
 
-镜像地址：`ghcr.io/oakvideoeditorcommunity/oak-webadmin:0.1.0`。
+镜像地址：`ghcr.io/oakvideoeditorcommunity/oak-webadmin:0.1.1`。
 
 ```bash
 export POSTGRES_PASSWORD='替换为强随机的 PostgreSQL 管理密码'
@@ -125,6 +126,7 @@ Oak/Quercus PostgreSQL control plane. The Go backend embeds a Vue 3 SPA and cent
 
 ## Features
 
+- The interface supports Simplified Chinese, English, Japanese, German, French, Spanish, Portuguese and Russian. It follows browser preferences on first visit and falls back to English. Use `Language` to save a preference in this browser.
 - Setup wizard: configure PostgreSQL, create the `oak_control` management database and first project database, and create the initial administrator.
 - User management: create, query, edit, disable and delete users, reset management passwords, assign groups and grant administrator privileges. The last enabled administrator cannot be deleted, disabled or demoted.
 - Two independent passwords: management passwords use Argon2id hashes. Database passwords contain 128 bits of randomness and are encrypted with AES-256-GCM using the local `master.key`. Users can view and regenerate their own database password.
@@ -160,7 +162,7 @@ Open `http://127.0.0.1:5173`. Vite proxies `/api` to port 8632. The terminal pri
 
 ## Production build
 
-[Download standalone binaries](https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/tag/v0.1.0) or read the [bare-metal and Docker guide](docs/DEPLOYMENT.md#deployment-guide-english). To build from source, run the following commands.
+[Download standalone binaries](https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/tag/v0.1.1) or read the [bare-metal and Docker guide](docs/DEPLOYMENT.md#deployment-guide-english). To build from source, run the following commands.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -175,7 +177,7 @@ The first launch always uses `/setup`. Configuration is written to `<data-dir>/c
 
 ## Docker Compose
 
-Image: `ghcr.io/oakvideoeditorcommunity/oak-webadmin:0.1.0`.
+Image: `ghcr.io/oakvideoeditorcommunity/oak-webadmin:0.1.1`.
 
 ```bash
 export POSTGRES_PASSWORD='replace-with-a-strong-random-postgresql-password'
