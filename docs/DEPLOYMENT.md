@@ -12,31 +12,74 @@ Oak 客户端需要同时访问：
 - 控制面 HTTP(S)，默认 `8632`，用于登录和获取项目库列表。
 - PostgreSQL，默认 `5432`，用于实际项目读写。
 
-## 2. Compose 快速部署
+## 2. Docker Compose 部署
 
-准备 Linux 主机、Docker Engine 和 Compose 插件。将项目中的 `compose.yaml` 放到部署目录，设置：
+在 Linux AMD64 或 ARM64 主机安装 Docker Engine 和 Compose 插件。在独立目录中下载版本固定的配置。Compose 默认启动 WebAdmin 0.1.0 和 PostgreSQL 17，使用 `oak-data` 和 `postgres-data` 两个持久卷。使用已有 PostgreSQL 的裸机部署见第 3 节。
 
 ```bash
-export POSTGRES_PASSWORD="$(openssl rand -base64 36)"
-export OAK_PUBLIC_HOST='db.example.com'       # Oak 客户端访问 PostgreSQL 的 DNS
-export OAK_PUBLIC_PORT='5432'
-export OAK_HTTP_PORT='8632'
-export OAK_SECURE_COOKIES='false'             # 仅 HTTP 内网测试；HTTPS 改为 true
+base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.0
+curl -fLO "$base/compose.yaml"
+curl -fLO "$base/SHA256SUMS"
+grep '  compose.yaml$' SHA256SUMS | sha256sum -c - || exit 1
+test -e .env || (umask 077; printf 'POSTGRES_PASSWORD=%s\nOAK_PUBLIC_HOST=db.example.com\n' "$(openssl rand -hex 32)" >.env)
+```
+
+编辑 `.env`，将 `db.example.com` 改为剪辑工作站能访问的数据库主机名或 IP。可用 `OAK_HTTP_PORT` 和 `OAK_PUBLIC_PORT` 修改默认端口 8632 和 5432。保留首次生成的密码，已有数据卷不会因更改变量而重置密码。将两个端口限制在可信网络内。
+
+```bash
 docker compose pull
 docker compose up -d
+docker compose ps
 docker compose logs web
 ```
 
-日志中包含一次性初始化口令。打开 `http://db.example.com:8632/setup`，填写与 Compose 一致的 PostgreSQL 管理账号 `postgres` 和 `POSTGRES_PASSWORD`。初始化后口令文件被删除。
+在可信内网打开 `http://<服务器地址>:8632/setup`，使用日志中的一次性口令。向导中数据库主机填 `postgres`，内部端口填 `5432`，账号填 `postgres`，密码取自 `.env`。客户端地址填实际对外地址和端口。创建首个库和管理员后检查 `/api/v1/health`。备份两个卷和 `.env`，升级时请保留卷。启用 HTTPS 后设置 `OAK_SECURE_COOKIES=true`。需要挂载证书时，另行下载同版 `compose.tls.yaml`。
 
-Compose 使用：
+## 3. Linux 裸机部署
 
-- 应用镜像 `ghcr.io/oakvideoeditorcommunity/oak-webadmin:latest`
-- PostgreSQL 镜像 `postgres:17-alpine`
-- `postgres-data` 保存全部数据库
-- `oak-data` 保存配置和数据库密码加密密钥
+准备 PostgreSQL 15 或更新版本，以及能创建数据库和角色的管理账号。下载对应架构的单文件程序，内含 Vue 页面。运行时只需数据库和该文件，无需安装 Go、Node.js 或单独部署静态目录。以下步骤适用于首次安装。
 
-备份时必须同时包含两个卷。恢复后保持 `master.key` 不变，否则已保存的数据库专用密码无法解密。
+```bash
+base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.0
+case "$(uname -m)" in
+  x86_64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) exit 1 ;;
+esac
+bin=oak-webadmin-linux-$arch
+curl -fLO "$base/$bin"
+curl -fLO "$base/SHA256SUMS"
+grep "  $bin$" SHA256SUMS | sha256sum -c - || exit 1
+sudo install -m 0755 "$bin" /usr/local/bin/oak-webadmin
+sudo useradd --system --home-dir /var/lib/oak --shell /usr/sbin/nologin oak-webadmin
+sudo install -d -m 0700 -o oak-webadmin -g oak-webadmin /var/lib/oak
+```
+
+将以下内容保存为 `/etc/systemd/system/oak-webadmin.service`，然后运行下方命令。
+
+```ini
+[Unit]
+Description=Oak WebAdmin
+After=network-online.target
+
+[Service]
+User=oak-webadmin
+ExecStart=/usr/local/bin/oak-webadmin --data /var/lib/oak --host 127.0.0.1 --port 8632
+Restart=on-failure
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now oak-webadmin
+sudo journalctl -u oak-webadmin -n 20
+curl -fsS http://127.0.0.1:8632/api/v1/setup/status
+```
+
+通过本机浏览器或 SSH 端口转发打开 `http://127.0.0.1:8632/setup`，输入日志中的一次性口令和现有数据库管理凭据。数据库连接地址从服务端视角填写，客户端地址从剪辑工作站视角填写。使用反向代理向团队提供 HTTPS 入口。初始化前 `/api/v1/health` 返回 503，初始化后应返回 200。升级时先备份数据库和 `/var/lib/oak`，保留 `config.json` 与 `master.key`，替换程序后重启服务。
 
 ## 4. PostgreSQL TLS 与证书挂载
 
@@ -171,31 +214,74 @@ Oak clients need access to both:
 - The control plane over HTTP(S), default `8632`, for authentication and database discovery.
 - PostgreSQL, default `5432`, for actual project reads and writes.
 
-## 2. Compose quick start
+## 2. Docker Compose deployment
 
-Prepare a Linux host with Docker Engine and the Compose plugin. Copy `compose.yaml` to the deployment directory and set:
+Install Docker Engine and the Compose plugin on Linux AMD64 or ARM64. In a dedicated directory, fetch the pinned configuration. It runs WebAdmin 0.1.0 and PostgreSQL 17 with persistent volumes named `oak-data` and `postgres-data`. For an existing PostgreSQL server, see section 3.
 
 ```bash
-export POSTGRES_PASSWORD="$(openssl rand -base64 36)"
-export OAK_PUBLIC_HOST='db.example.com'       # PostgreSQL DNS name used by Oak clients
-export OAK_PUBLIC_PORT='5432'
-export OAK_HTTP_PORT='8632'
-export OAK_SECURE_COOKIES='false'             # HTTP LAN testing only; use true for HTTPS
+base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.0
+curl -fLO "$base/compose.yaml"
+curl -fLO "$base/SHA256SUMS"
+grep '  compose.yaml$' SHA256SUMS | sha256sum -c - || exit 1
+test -e .env || (umask 077; printf 'POSTGRES_PASSWORD=%s\nOAK_PUBLIC_HOST=db.example.com\n' "$(openssl rand -hex 32)" >.env)
+```
+
+Edit `.env` and replace `db.example.com` with the database host reachable by editor workstations. Override ports 8632 and 5432 with `OAK_HTTP_PORT` and `OAK_PUBLIC_PORT` if needed. Keep the original password. Changing the variable does not reset an existing database volume. Restrict both ports to trusted networks.
+
+```bash
 docker compose pull
 docker compose up -d
+docker compose ps
 docker compose logs web
 ```
 
-The logs contain a one-time setup token. Open `http://db.example.com:8632/setup` and enter the PostgreSQL administrator `postgres` and the same `POSTGRES_PASSWORD`. The token file is removed after initialization.
+On a trusted LAN, open `http://<server>:8632/setup` with the one-time token from the logs. Use host `postgres`, internal port `5432`, user `postgres` and the password from `.env`. Enter the external host and port for clients. Create the first library and administrator, then check `/api/v1/health`. Back up both volumes and `.env`. Preserve the volumes during upgrades. Enable `OAK_SECURE_COOKIES=true` with HTTPS. For certificate mounts, download `compose.tls.yaml` from the same release.
 
-Compose uses:
+## 3. Bare-metal Linux deployment
 
-- Application image `ghcr.io/oakvideoeditorcommunity/oak-webadmin:latest`
-- PostgreSQL image `postgres:17-alpine`
-- `postgres-data` for all database files
-- `oak-data` for configuration and the database-password encryption key
+Prepare PostgreSQL 15 or later and an administrator who can create databases and roles. The standalone binary includes the Vue UI. Running it requires no Go, Node.js or separate static file server. For a fresh install, use the following commands.
 
-Backups must include both volumes. Keep `master.key` unchanged during restoration, or stored database passwords cannot be decrypted.
+```bash
+base=https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/download/v0.1.0
+case "$(uname -m)" in
+  x86_64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) exit 1 ;;
+esac
+bin=oak-webadmin-linux-$arch
+curl -fLO "$base/$bin"
+curl -fLO "$base/SHA256SUMS"
+grep "  $bin$" SHA256SUMS | sha256sum -c - || exit 1
+sudo install -m 0755 "$bin" /usr/local/bin/oak-webadmin
+sudo useradd --system --home-dir /var/lib/oak --shell /usr/sbin/nologin oak-webadmin
+sudo install -d -m 0700 -o oak-webadmin -g oak-webadmin /var/lib/oak
+```
+
+Save this unit as `/etc/systemd/system/oak-webadmin.service` and run the commands below.
+
+```ini
+[Unit]
+Description=Oak WebAdmin
+After=network-online.target
+
+[Service]
+User=oak-webadmin
+ExecStart=/usr/local/bin/oak-webadmin --data /var/lib/oak --host 127.0.0.1 --port 8632
+Restart=on-failure
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now oak-webadmin
+sudo journalctl -u oak-webadmin -n 20
+curl -fsS http://127.0.0.1:8632/api/v1/setup/status
+```
+
+Open `http://127.0.0.1:8632/setup` locally or via SSH port forwarding. Enter the one-time token from the journal and the existing PostgreSQL credentials. Use the database address reachable from WebAdmin for administration and the address reachable from workstations for clients. Expose WebAdmin to your team through an HTTPS reverse proxy. The health endpoint returns 503 before setup and 200 after setup. Back up PostgreSQL and `/var/lib/oak`, including `config.json` and `master.key`, before replacing the binary and restarting the service.
 
 ## 4. PostgreSQL TLS and certificate mounts
 

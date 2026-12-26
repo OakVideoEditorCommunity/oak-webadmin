@@ -39,9 +39,12 @@ go run ./cmd/oak-webadmin --data ./data --host 127.0.0.1 --port 8632
 
 ## 生产构建
 
+[下载 v0.1.0 单文件程序](https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/tag/v0.1.0) 或参阅[裸机与 Docker 部署指南](docs/DEPLOYMENT.md)。从源码构建请运行以下命令。
+
 ```bash
+pnpm install --frozen-lockfile
 pnpm build
-go build -trimpath -o oak-webadmin ./cmd/oak-webadmin
+CGO_ENABLED=0 go build -trimpath -o oak-webadmin ./cmd/oak-webadmin
 ./oak-webadmin --data /var/lib/oak --host 127.0.0.1 --port 8632
 ```
 
@@ -51,7 +54,7 @@ go build -trimpath -o oak-webadmin ./cmd/oak-webadmin
 
 ## Docker Compose
 
-镜像地址：`ghcr.io/oakvideoeditorcommunity/oak-webadmin:latest`。
+镜像地址：`ghcr.io/oakvideoeditorcommunity/oak-webadmin:0.1.0`。
 
 ```bash
 export POSTGRES_PASSWORD='替换为强随机的 PostgreSQL 管理密码'
@@ -157,9 +160,12 @@ Open `http://127.0.0.1:5173`. Vite proxies `/api` to port 8632. The terminal pri
 
 ## Production build
 
+[Download standalone binaries](https://github.com/OakVideoEditorCommunity/oak-webadmin/releases/tag/v0.1.0) or read the [bare-metal and Docker guide](docs/DEPLOYMENT.md#deployment-guide-english). To build from source, run the following commands.
+
 ```bash
+pnpm install --frozen-lockfile
 pnpm build
-go build -trimpath -o oak-webadmin ./cmd/oak-webadmin
+CGO_ENABLED=0 go build -trimpath -o oak-webadmin ./cmd/oak-webadmin
 ./oak-webadmin --data /var/lib/oak --host 127.0.0.1 --port 8632
 ```
 
@@ -169,7 +175,7 @@ The first launch always uses `/setup`. Configuration is written to `<data-dir>/c
 
 ## Docker Compose
 
-Image: `ghcr.io/oakvideoeditorcommunity/oak-webadmin:latest`.
+Image: `ghcr.io/oakvideoeditorcommunity/oak-webadmin:0.1.0`.
 
 ```bash
 export POSTGRES_PASSWORD='replace-with-a-strong-random-postgresql-password'

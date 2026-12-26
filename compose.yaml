@@ -17,7 +17,7 @@ services:
       retries: 20
 
   web:
-    image: ghcr.io/oakvideoeditorcommunity/oak-webadmin:latest
+    image: ghcr.io/oakvideoeditorcommunity/oak-webadmin:${OAK_WEBADMIN_VERSION:-0.1.0}
     build: .
     restart: unless-stopped
     depends_on:
